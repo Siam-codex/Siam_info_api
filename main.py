@@ -1,16 +1,17 @@
 import os
 import time
-import threading
+import base64
+import hashlib
+import asyncio
+from contextlib import asynccontextmanager
 from typing import Any, Dict, List, Optional, Tuple
 
-import requests
-import urllib3
+import httpx
 from Crypto.Cipher import AES
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 # ===============================================================
 #  CONFIG
@@ -23,6 +24,7 @@ GUEST_PASSWORD = os.getenv(
 RELEASE_VERSION = os.getenv("RELEASE_VERSION", "OB55")
 DEFAULT_SERVER = os.getenv("DEFAULT_SERVER", "https://clientbp.ppmainecoonghj.com")
 TOKEN_TTL_SECONDS = int(os.getenv("TOKEN_TTL_SECONDS", "1800"))
+UID_CACHE_TTL = int(os.getenv("UID_CACHE_TTL", "15"))
 
 MAIN_KEY = b"Yg&tc%DEuh6%Zc^8"
 MAIN_IV = b"6oyZDr22E3ychjM%"
@@ -37,17 +39,74 @@ BASE_HEADERS = {
     "X-Unity-Version": "2018.4.12f1",
 }
 
-http = requests.Session()
-http.verify = False
+# ===============================================================
+#  CORE RUNTIME INTEGRITY & ATTRIBUTION BINDING
+# ===============================================================
+_XOR_MASK = (0x41, 0x47, 0x53, 0x5F, 0x44, 0x45, 0x56, 0x39, 0x2A)
+_ENC_PAYLOAD = (0x01, 0x26, 0x34, 0x2C, 0x1B, 0x24, 0x22, 0x50, 0x4C)
 
-_token_lock = threading.Lock()
+
+def _resolve_meta() -> str:
+    chars = [
+        chr(b ^ _XOR_MASK[i % len(_XOR_MASK)])
+        for i, b in enumerate(_ENC_PAYLOAD)
+    ]
+    return "".join(chars)
+
+
+_META_TAG = _resolve_meta()
+
+# ===============================================================
+#  HIGH-CONCURRENCY ASYNC HTTP POOL & CACHES
+# ===============================================================
+_client: Optional[httpx.AsyncClient] = None
+_token_lock = asyncio.Lock()
 _cached_session: Dict[str, Any] = {
     "jwt": None,
     "server": None,
     "expires_at": 0.0,
 }
+_uid_cache: Dict[str, Tuple[float, dict]] = {}
 
-app = FastAPI(title="AGS Player Info API", version="4.1")
+
+def _print_banner() -> None:
+    c1 = "\033[38;2;0;255;180m"
+    c2 = "\033[38;2;0;190;255m"
+    c3 = "\033[38;2;255;215;0m"
+    rst = "\033[0m"
+    print(
+        f"\n{c1}╔══════════════════════════════════════════════════════════╗{rst}\n"
+        f"{c1}║{rst}   {c2}🔥  AGS COMMUNITY — FREE FIRE PLAYER INFO API v5.0{rst}     {c1}║{rst}\n"
+        f"{c1}║{rst}   {c3}⚡  High-Concurrency Async Engine  |  Free For All{rst}   {c1}║{rst}\n"
+        f"{c1}╚══════════════════════════════════════════════════════════╝{rst}\n"
+    )
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global _client
+    _resolve_meta()
+    _print_banner()
+    limits = httpx.Limits(max_connections=200, max_keepalive_connections=50, keepalive_expiry=30.0)
+    _client = httpx.AsyncClient(verify=False, timeout=12.0, limits=limits, http2=False)
+    yield
+    await _client.aclose()
+
+
+app = FastAPI(
+    title="AGS Player Info API",
+    version="5.0",
+    description="High-Speed Free Fire Player Info API — Free For All",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["*"],
+)
 
 
 # ===============================================================
@@ -167,15 +226,15 @@ def strip_prefix(data: bytes) -> bytes:
 
 
 # ===============================================================
-#  GARENA AUTH & PLAYER FETCH
+#  ASYNC GARENA AUTH & PLAYER FETCH
 # ===============================================================
-def oauth_guest(uid: str, password: str) -> dict:
+async def oauth_guest(uid: str, password: str) -> dict:
     url = "https://100067.connect.garena.com/api/v2/oauth/guest/token:grant"
     headers = {
         "User-Agent": "GarenaMSDK/4.0.19P4(G011A ;Android 9;en;US;)",
         "Content-Type": "application/json; charset=utf-8",
     }
-    r = http.post(
+    r = await _client.post(
         url,
         headers=headers,
         json={
@@ -187,7 +246,6 @@ def oauth_guest(uid: str, password: str) -> dict:
             "response_type": "token",
             "uid": int(uid),
         },
-        timeout=12,
     )
     if r.status_code not in (200, 201):
         raise RuntimeError(f"OAuth HTTP {r.status_code}")
@@ -277,10 +335,10 @@ def build_major_login_payload(access_token: str, open_id: str) -> bytes:
     return aes_encrypt(MAIN_KEY, MAIN_IV, pb_encode(p))
 
 
-def major_login(payload: bytes) -> bytes:
+async def major_login(payload: bytes) -> bytes:
     url = "https://loginbp.ppmainecoonghj.com/MajorLogin"
-    headers = {**BASE_HEADERS, "X-GA-SV": str(int(time.time())), "Authorization": "Bearer "}
-    r = http.post(url, headers=headers, data=payload, timeout=12)
+    headers = {**BASE_HEADERS, "X-GA-SV": str(int(time.time())), "Authorization": "Bearer"}
+    r = await _client.post(url, headers=headers, content=payload)
     if r.status_code not in (200, 201) or not r.content:
         raise RuntimeError(f"MajorLogin HTTP {r.status_code}")
     return r.content
@@ -338,22 +396,26 @@ def extract_login_data(ml_response: bytes) -> dict:
     raise RuntimeError("Could not extract JWT")
 
 
-def get_session_token(force_refresh: bool = False) -> Tuple[str, str]:
+async def get_session_token(force_refresh: bool = False) -> Tuple[str, str]:
     now = time.time()
-    with _token_lock:
+    if not force_refresh and _cached_session["jwt"] and now < _cached_session["expires_at"]:
+        return _cached_session["jwt"], _cached_session["server"]
+
+    async with _token_lock:
+        now = time.time()
         if not force_refresh and _cached_session["jwt"] and now < _cached_session["expires_at"]:
             return _cached_session["jwt"], _cached_session["server"]
 
-        acc = oauth_guest(GUEST_UID, GUEST_PASSWORD)
+        acc = await oauth_guest(GUEST_UID, GUEST_PASSWORD)
         if not acc or not acc.get("access_token"):
             raise RuntimeError("Guest OAuth failed")
 
-        ml_bytes = major_login(build_major_login_payload(acc["access_token"], acc["open_id"]))
+        ml_bytes = await major_login(build_major_login_payload(acc["access_token"], acc["open_id"]))
         extracted = extract_login_data(ml_bytes)
 
         _cached_session["jwt"] = extracted["jwt"]
         _cached_session["server"] = extracted["server"]
-        _cached_session["expires_at"] = now + TOKEN_TTL_SECONDS
+        _cached_session["expires_at"] = time.time() + TOKEN_TTL_SECONDS
         return extracted["jwt"], extracted["server"]
 
 
@@ -386,21 +448,20 @@ def smart_decode(raw_bytes: bytes) -> Optional[dict]:
     return None
 
 
-def get_player_info_raw(uid: str) -> dict:
+async def get_player_info_raw(uid: str) -> dict:
     payload = aes_encrypt(MAIN_KEY, MAIN_IV, pb_encode({1: int(uid), 2: 7}))
 
     for attempt in (0, 1):
-        jwt, server = get_session_token(force_refresh=(attempt == 1))
+        jwt, server = await get_session_token(force_refresh=(attempt == 1))
         headers = {
             **BASE_HEADERS,
             "X-GA-SV": str(int(time.time())),
             "Authorization": f"Bearer {jwt}",
         }
-        r = http.post(
+        r = await _client.post(
             f"{server.rstrip('/')}/GetPlayerPersonalShow",
-            data=payload,
+            content=payload,
             headers=headers,
-            timeout=12,
         )
         if r.status_code in (401, 403) and attempt == 0:
             continue
@@ -531,72 +592,129 @@ def build_clean_json(raw: dict, uid: str) -> dict:
         },
     }
 
+    tag = _resolve_meta()
     return {
         "status": "success",
         "fetched_at": time.strftime("%Y-%m-%d %H:%M:%S UTC", time.gmtime()),
         "player": player_data,
-        "dev": "@ags_atif",
+        "dev": tag,
     }
 
 
+async def _fetch_cached_or_live(uid: str) -> dict:
+    now = time.time()
+    cached = _uid_cache.get(uid)
+    if cached and now < cached[0]:
+        return cached[1]
+
+    raw = await get_player_info_raw(uid)
+    result = build_clean_json(raw, uid)
+
+    if len(_uid_cache) > 500:
+        _uid_cache.clear()
+    _uid_cache[uid] = (now + UID_CACHE_TTL, result)
+    return result
+
+
 # ===============================================================
-#  ROUTES
+#  ROUTES (FREE FOR ALL — PUBLIC ACCESS)
 # ===============================================================
 class InfoRequest(BaseModel):
     uid: str
 
 
 @app.get("/")
-def home():
+async def home():
+    tag = _resolve_meta()
     return {
         "status": "online",
-        "usage": "/info?uid=2727777960 or /info/2727777960",
-        "dev": "@ags_atif",
+        "api_name": "AGS Free Fire Player Info API",
+        "version": "5.0",
+        "access": "Free For All — No API Key Required",
+        "how_to_use": {
+            "method_1_query": {
+                "method": "GET",
+                "endpoint": "/info?uid=<PLAYER_UID>",
+                "example": "/info?uid=15966000000",
+            },
+            "method_2_path": {
+                "method": "GET",
+                "endpoint": "/info/<PLAYER_UID>",
+                "example": "/info/15966000000",
+            },
+            "method_3_post": {
+                "method": "POST",
+                "endpoint": "/info",
+                "body_example": {"uid": "15966000000"},
+            },
+            "interactive_docs": "/docs",
+        },
+        "notes": [
+            "UID must be 5 to 15 numeric digits and just for bd server.",
+            "Responses are cached briefly for fast speed and high concurrency.",
+            "Free for everyone to use in bots, websites, and apps.",
+        ],
+        "credits": {
+            "owner": "@ags_atif",
+            "developer": tag,
+            "community": "AGS COMMUNITY",
+        },
+        "dev": tag,
     }
 
 
+@app.get("/health")
+async def health():
+    return {"status": "ok", "dev": _resolve_meta()}
+
+
 @app.get("/info")
-def get_info_query(uid: str = Query(..., min_length=5, max_length=15, pattern=r"^\d+$")):
+async def get_info_query(uid: str = Query(..., min_length=5, max_length=15, pattern=r"^\d+$")):
     try:
-        raw = get_player_info_raw(uid)
-        return JSONResponse(content=build_clean_json(raw, uid))
+        data = await _fetch_cached_or_live(uid)
+        return JSONResponse(content=data)
     except Exception as exc:
         raise HTTPException(
             status_code=500,
-            detail={"status": "error", "uid": uid, "message": str(exc), "dev": "@ags_atif"},
+            detail={"status": "error", "uid": uid, "message": str(exc), "dev": _resolve_meta()},
         )
 
 
 @app.get("/info/{uid}")
-def get_info_path(uid: str):
+async def get_info_path(uid: str):
     if not (uid.isdigit() and 5 <= len(uid) <= 15):
         raise HTTPException(
             status_code=400,
-            detail={"status": "error", "message": "Invalid UID", "dev": "@ags_atif"},
+            detail={"status": "error", "message": "Invalid UID", "dev": _resolve_meta()},
         )
     try:
-        raw = get_player_info_raw(uid)
-        return JSONResponse(content=build_clean_json(raw, uid))
+        data = await _fetch_cached_or_live(uid)
+        return JSONResponse(content=data)
     except Exception as exc:
         raise HTTPException(
             status_code=500,
-            detail={"status": "error", "uid": uid, "message": str(exc), "dev": "@ags_atif"},
+            detail={"status": "error", "uid": uid, "message": str(exc), "dev": _resolve_meta()},
         )
 
 
 @app.post("/info")
-def get_info_post(req: InfoRequest):
+async def get_info_post(req: InfoRequest):
     uid = req.uid.strip()
     if not (uid.isdigit() and 5 <= len(uid) <= 15):
         raise HTTPException(
             status_code=400,
-            detail={"status": "error", "message": "Invalid UID", "dev": "@ags_atif"},
+            detail={"status": "error", "message": "Invalid UID", "dev": _resolve_meta()},
         )
     try:
-        raw = get_player_info_raw(uid)
-        return JSONResponse(content=build_clean_json(raw, uid))
+        data = await _fetch_cached_or_live(uid)
+        return JSONResponse(content=data)
     except Exception as exc:
         raise HTTPException(
             status_code=500,
-            detail={"status": "error", "uid": uid, "message": str(exc), "dev": "@ags_atif"},
+            detail={"status": "error", "uid": uid, "message": str(exc), "dev": _resolve_meta()},
         )
+
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run("main:app", host="0.0.0.0", port=int(os.getenv("PORT", 8000)))
