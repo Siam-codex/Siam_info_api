@@ -3,12 +3,12 @@
 <img src="https://capsule-render.vercel.app/api?type=waving&color=0:00F5A0,50:00D9F5,100:7928CA&height=200&section=header&text=AGS%20FF%20PLAYER%20INFO%20API&fontSize=38&fontColor=ffffff&animation=fadeIn&fontAlignY=38&desc=High-Speed%20Async%20Free%20Fire%20BD%20Server%20Player%20API%20%E2%80%A2%20Free%20For%20All&descAlignY=58&descSize=16" width="100%" />
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Version-5.0-00F5A0?style=for-the-badge&logo=semver&logoColor=black" alt="Version" />
-  <img src="https://img.shields.io/badge/Access-Free%20For%20All-00D9F5?style=for-the-badge&logo=openaccess&logoColor=black" alt="Free For All" />
-  <img src="https://img.shields.io/badge/Server-BD%20Region-FF4B2B?style=for-the-badge&logo=garena&logoColor=white" alt="BD Server" />
-  <img src="https://img.shields.io/badge/FastAPI-Async%20Engine-009688?style=for-the-badge&logo=fastapi&logoColor=white" alt="FastAPI" />
-  <img src="https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
-  <img src="https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker" />
+[![Version](https://img.shields.io/badge/Version-5.0-00e5ff?style=for-the-badge)](https://github.com)
+[![Access](https://img.shields.io/badge/Access-Free%20For%20All-00ff9d?style=for-the-badge)](https://github.com)
+[![Server](https://img.shields.io/badge/Server-BD%20Region-ffbe0b?style=for-the-badge)](https://github.com)
+[![Framework](https://img.shields.io/badge/Framework-FastAPI-10b981?style=for-the-badge)](https://fastapi.tiangolo.com/)
+[![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Docker](https://img.shields.io/badge/Docker-Ready-2496ED?style=for-the-badge&logo=docker&logoColor=white)](https://www.docker.com/)
 </p>
 
 <p align="center">
