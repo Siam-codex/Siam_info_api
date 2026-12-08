@@ -1,8 +1,4 @@
 <div align="center">
-
-<!-- Header Banner -->
-<img src="https://capsule-render.vercel.app/api?type=waving&color=0:0f172a,50:0284c7,100:10b981&height=210&section=header&text=AGS%20Player%20Info%20API&fontSize=46&fontColor=ffffff&fontAlignY=38&desc=High-Concurrency%20Free%20Fire%20BD%20Server%20REST%20API%20%7C%20Free%20For%20All&descSize=16&descAlignY=60&animation=fadeIn" width="100%" alt="AGS Player Info API Banner" />
-
 <br />
 
 <!-- Clean URL-Encoded Badges -->
@@ -23,7 +19,7 @@
 
 ## 🌟 Overview
 
-**AGS Free Fire Player Info API (`v5.0`)** is a high-concurrency, asynchronous REST API powered by **FastAPI** and **HTTPX** connection pooling. It fetches real-time Free Fire **Bangladesh (BD) Server** player statistics directly in clean, structured JSON format—ready to integrate into **Telegram bots, Discord bots, websites, and mobile apps** completely free of cost.
+**SIAM Free Fire Player Info API (`v5.0`)** is a high-concurrency, asynchronous REST API powered by **FastAPI** and **HTTPX** connection pooling. It fetches real-time Free Fire **Bangladesh (BD) Server** player statistics directly in clean, structured JSON format—ready to integrate into **Telegram bots, Discord bots, websites, and mobile apps** completely free of cost.
 
 ---
 
@@ -61,7 +57,7 @@
 ```json
 {
   "status": "online",
-  "api_name": "AGS Free Fire Player Info API",
+  "api_name": "SIAM Free Fire Player Info API",
   "version": "5.0",
   "access": "Free For All — No API Key Required",
   "how_to_use": {
@@ -90,11 +86,11 @@
     "Free for everyone to use in bots, websites, and apps."
   ],
   "credits": {
-    "owner": "@ags_atif",
-    "developer": "@ags_atif",
-    "community": "AGS COMMUNITY"
+    "owner": "@SIAM_CODEX",
+    "developer": "@SIAM_CODEXX",
+    "community": "SCX TEAM"
   },
-  "dev": "@ags_atif"
+  "dev": "@SIAM_CODEX"
 }
 ```
 
@@ -112,7 +108,7 @@
     "exp": 1073,
     "likes": 13883,
     "honor_score": 100,
-    "bio": "[b][c]Tg: AGS COMMUNITY - Insta: restricted__atif",
+    "bio": "[b][c]Tg: SIAM CODEX - Insta: siam_codex",
     "game_version": "OB55",
     "rank": {
       "br_rank": null,
@@ -147,7 +143,7 @@
       "reset_ts": 1796856539
     }
   },
-  "dev": "@ags_atif"
+  "dev": "@SIAM_CODEXX"
 }
 ```
 
@@ -228,8 +224,8 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8000
 
 ### 👑 Credits & Attribution
 
-[![Developer](https://img.shields.io/badge/Developer-%40ags__atif-00e5ff?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/ags_atif)
-[![Community](https://img.shields.io/badge/Community-AGS%20COMMUNITY-10b981?style=for-the-badge)](https://github.com)
+[![Developer](https://img.shields.io/badge/Developer-%40SIAM_CODEX-00e5ff?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/SIAM_CODXX)
+[![Community](https://img.shields.io/badge/Community-SIAM%20CODEX-10b981?style=for-the-badge)](https://github.com)
 
 <br />
 
