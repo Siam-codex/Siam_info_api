@@ -76,7 +76,7 @@ def _print_banner() -> None:
     rst = "\033[0m"
     print(
         f"\n{c1}╔══════════════════════════════════════════════════════════╗{rst}\n"
-        f"{c1}║{rst}   {c2}🔥  AGS COMMUNITY — FREE FIRE PLAYER INFO API v5.0{rst}     {c1}║{rst}\n"
+        f"{c1}║{rst}   {c2}🔥  SIAM CODEX — FREE FIRE PLAYER INFO API v5.0{rst}     {c1}║{rst}\n"
         f"{c1}║{rst}   {c3}⚡  High-Concurrency Async Engine  |  Free For All{rst}   {c1}║{rst}\n"
         f"{c1}╚══════════════════════════════════════════════════════════╝{rst}\n"
     )
@@ -94,7 +94,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(
-    title="AGS Player Info API",
+    title="SIAM CODEX Player Info API",
     version="5.0",
     description="High-Speed Free Fire Player Info API — Free For All",
     lifespan=lifespan,
@@ -628,7 +628,7 @@ async def home():
     tag = _resolve_meta()
     return {
         "status": "online",
-        "api_name": "AGS Free Fire Player Info API",
+        "api_name": "SIAM  Free Fire Player Info API",
         "version": "5.0",
         "access": "Free For All — No API Key Required",
         "how_to_use": {
@@ -655,9 +655,9 @@ async def home():
             "Free for everyone to use in bots, websites, and apps.",
         ],
         "credits": {
-            "owner": "@ags_atif",
+            "owner": "@SIAM_CODEXX",
             "developer": tag,
-            "community": "AGS COMMUNITY",
+            "community": "SCX COMMUNITY",
         },
         "dev": tag,
     }
